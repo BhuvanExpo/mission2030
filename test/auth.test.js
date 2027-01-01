@@ -17,6 +17,12 @@ test('Access boundary and PWA',async()=>{
  assert.equal(r.statusCode,303)
  const session=r.headers['Set-Cookie'].split(';')[0].split('=')[1]
  const html=(await check('/',null,{'__Host-mission':session})).data
+ assert.match(html,/href="\/github"/)
+ assert.doesNotMatch(html,/api\.github\.com|id="githubActivity"/)
+ assert.equal((await check('/github')).statusCode,401)
+ const page=(await check('/github',null,{'__Host-mission':session})).data
+ assert.match(page,/id="githubActivity"/)
+ assert.match(page,/api\.github\.com/)
  assert.match(html,/weekStrip/);assert.match(html,/Sign out/)
  assert.equal(JSON.parse((await check('/app.webmanifest')).data).display,'standalone')
 })

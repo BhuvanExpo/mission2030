@@ -1,4 +1,4 @@
-import {withGithub} from "../lib/github.js"
+import {withGithub,githubPage} from "../lib/github.js"
 import {themed} from '../lib/theme.js'
 import {createHmac} from 'node:crypto'
 import app from '../lib/dashboard.js'
@@ -46,6 +46,10 @@ export default async function handler(req,res){
  if(path!=='/')return res.status(401).end()
  res.setHeader('Content-Type','text/html; charset=utf-8')
  return res.end(themed(access()))
+ }
+ if(path==='/github'){
+ res.setHeader('Content-Type','text/html; charset=utf-8')
+ return res.end(githubPage())
  }
  const env={BUCKET:{async get(){const state=await query({op:'get'});return state.rev?{json:()=>state,etag:String(state.rev)}:null},put:async(_,body)=>(await query({op:'put',state:JSON.parse(body)})).saved},deliver:({body})=>gateway({op:'delivery',body:JSON.parse(body)})}
  const request=new Request(url,{method:req.method,headers:{'oai-authenticated-user-id':'vercel-owner','content-type':req.headers['content-type']||''},body:req.method==='POST'?JSON.stringify(req.body):undefined})
