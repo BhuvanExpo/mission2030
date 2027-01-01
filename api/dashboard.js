@@ -1,3 +1,4 @@
+import {themed} from '../lib/theme.js'
 import {createHmac} from 'node:crypto'
 import app from '../lib/dashboard.js'
 const sign=(key,msg)=>createHmac('sha256',key).update(msg).digest('hex')
@@ -25,7 +26,7 @@ export default async function handler(req,res){
  }
  if(path==='/login'&&req.method==='POST'){
  const password=typeof req.body==='string'?new URLSearchParams(req.body).get('password'):req.body?.password
- if(!passwordOK(key,password)){res.statusCode=401;res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(access(false,true))}
+ if(!passwordOK(key,password)){res.statusCode=401;res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(themed(access(false,true)))}
  issue()
  res.setHeader('Location','/')
  return res.status(303).end()
@@ -38,17 +39,18 @@ export default async function handler(req,res){
  if(path==='/passkey')return passkey(req,res,{valid,key,query,issue})
  if(path==='/passkeys'){
  if(!valid){res.statusCode=303;res.setHeader('Location','/');return res.end()}
- res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(access(true))
+ res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(themed(access(true)))
  }
  if(!valid&&!['/sw.js','/icon.png','/icon192.png','/app.webmanifest'].includes(path)){
  if(path!=='/')return res.status(401).end()
  res.setHeader('Content-Type','text/html; charset=utf-8')
- return res.end(access())
+ return res.end(themed(access()))
  }
  const env={BUCKET:{async get(){const state=await query({op:'get'});return state.rev?{json:()=>state,etag:String(state.rev)}:null},put:async(_,body)=>(await query({op:'put',state:JSON.parse(body)})).saved},deliver:({body})=>gateway({op:'delivery',body:JSON.parse(body)})}
  const request=new Request(url,{method:req.method,headers:{'oai-authenticated-user-id':'vercel-owner','content-type':req.headers['content-type']||''},body:req.method==='POST'?JSON.stringify(req.body):undefined})
  const r=await app.fetch(request,env)
  res.statusCode=r.status
  r.headers.forEach((v,k)=>res.setHeader(k,v))
+ if(path==='/'&&r.ok)return res.end(themed(await r.text()))
  res.end(Buffer.from(await r.arrayBuffer()))
 }
