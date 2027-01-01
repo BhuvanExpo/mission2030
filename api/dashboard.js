@@ -1,3 +1,4 @@
+import {withGithub} from "../lib/github.js"
 import {themed} from '../lib/theme.js'
 import {createHmac} from 'node:crypto'
 import app from '../lib/dashboard.js'
@@ -51,6 +52,6 @@ export default async function handler(req,res){
  const r=await app.fetch(request,env)
  res.statusCode=r.status
  r.headers.forEach((v,k)=>res.setHeader(k,v))
- if(path==='/'&&r.ok)return res.end(themed(await r.text()))
+ if(path==='/'&&r.ok)return res.end(withGithub(themed(await r.text())))
  res.end(Buffer.from(await r.arrayBuffer()))
 }
