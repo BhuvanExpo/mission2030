@@ -9,6 +9,26 @@ Deno.serve(async req=>{
  const {data:valid}=await db.from('vercel_dashboard').select('id').eq('id',1).eq('auth_digest',hash).maybeSingle()
  if(!valid)return new Response(null,{status:403})
  const {op,state,body}=await req.json()
+ if(op==='pass-list'){
+ const {data}=await db.from('owner_passkeys').select('*').order('created').throwOnError()
+ return Response.json(data)
+ }
+ if(op==='pass-remove'){
+ await db.from('owner_passkeys').delete().eq('id',body.id).throwOnError()
+ return Response.json({ok:true})
+ }
+ if(op==='pass-create'||op==='pass-use'){
+ await db.from('used_challenges').delete().lt('created',new Date(Date.now()-600000).toISOString()).throwOnError()
+ const {error}=await db.from('used_challenges').insert({id:body.challenge})
+ if(error)return Response.json({ok:false})
+ if(op==='pass-create'){
+ await db.from('owner_passkeys').insert({id:body.id,pub:body.pub,counter:body.counter}).throwOnError()
+ }else{
+ const {data}=await db.from('owner_passkeys').update({counter:body.counter}).eq('id',body.id).eq('counter',body.old).select('id').maybeSingle().throwOnError()
+ if(!data)return Response.json({ok:false})
+ }
+ return Response.json({ok:true})
+ }
  if(op==='get'){
  const {data}=await db.from('vercel_dashboard').select('rev,data').eq('id',1).single().throwOnError()
  return Response.json(data)

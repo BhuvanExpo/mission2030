@@ -1,1 +1,1 @@
-{"name":"mission2030","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js"}}
+{"name":"mission2030","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js"},"dependencies":{"@simplewebauthn/browser":"^14.2.0","@simplewebauthn/server":"^14.2.1"}}

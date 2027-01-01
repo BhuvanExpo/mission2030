@@ -20,3 +20,18 @@ test('Access boundary and PWA',async()=>{
  assert.match(html,/weekStrip/);assert.match(html,/Sign out/)
  assert.equal(JSON.parse((await check('/app.webmanifest')).data).display,'standalone')
 })
+test('Passkey access control and challenge',async()=>{
+ const {passkey}=await import('../lib/passkeys.js')
+ const req={method:'POST',headers:{origin:'https://mission2030.vercel.app','content-type':'application/json'},body:{action:'create'}}
+ const res={status(n){this.code=n;return this},end(t){this.text=t},setHeader(){}}
+ const ctx={key:process.env.MISSION_SECRET,query:async()=>[],valid:false}
+ await passkey(req,res,ctx);assert.equal(res.code,403)
+ ctx.valid=true;req.body.password='wrong';res.code=0
+ await passkey(req,res,ctx);assert.equal(res.code,403)
+ req.body.password=createHmac('sha256',ctx.key).update('login').digest('base64url').slice(0,24)
+ await passkey(req,res,ctx)
+ assert.equal(JSON.parse(res.text).authenticatorSelection.userVerification,'required')
+ req.body={action:'start'};ctx.valid=false;await passkey(req,res,ctx)
+ assert.equal(JSON.parse(res.text).rpId,'mission2030.vercel.app')
+ req.body={action:'verify'};res.code=0;await passkey(req,res,ctx);assert.equal(res.code,403)
+})
