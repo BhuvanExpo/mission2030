@@ -1,3 +1,4 @@
+import {contributions} from "../lib/contributions.js"
 import {withGithub,githubPage} from "../lib/github.js"
 import {themed} from '../lib/theme.js'
 import {createHmac} from 'node:crypto'
@@ -47,6 +48,7 @@ export default async function handler(req,res){
  res.setHeader('Content-Type','text/html; charset=utf-8')
  return res.end(themed(access()))
  }
+ if(path==="/github-calendar")return contributions(res)
  if(path==='/github'){
  res.setHeader('Content-Type','text/html; charset=utf-8')
  return res.end(githubPage())
