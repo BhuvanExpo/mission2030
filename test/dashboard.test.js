@@ -13,7 +13,7 @@ test('Dashboard scripts compile',()=>{
 })
 test('Streaks respect core tasks, 80 percent, gaps, undo and future dates',()=>{
  const days={}
- const ctx={s:{days},dateKey:()=> '2027-01-02',shift:(k,n)=>new Date(Date.parse(k)+86400000*n).toISOString().slice(0,10)}
+ const ctx={s:{days},todayIST:()=> '2027-01-02',dateKey:()=> '2027-01-02',shift:(k,n)=>new Date(Date.parse(k)+86400000*n).toISOString().slice(0,10)}
  runInNewContext(block('function score(k)','function totals')+block('function qualifies','const metricList'),ctx)
  const row=(n,k=6)=>({tasks:Array.from({length:k},(_,i)=>({kind:i<2?'core':'habit',done:i<n}))})
  days['2026-12-31']=row(2)
@@ -82,4 +82,41 @@ test('Home consistency preview works on pointer and keyboard and stays in view',
   handlers.keydown({key:'Escape'})
   assert.equal(tip.hidden,true)
  }
+})
+test('Only the current IST record can be written, including through bulk saves',async()=>{
+ const date=n=>new Date(Date.now()+19800000+n*86400000).toISOString().slice(0,10)
+ const days=Object.fromEntries([-1,0,1].map(n=>[date(n),{tasks:[],notes:'original'}]))
+ let saves=0
+ const env={BUCKET:{get:async()=>({json:async()=>({rev:7,data:{days}})}),put:async()=>{saves++;return true}}}
+ async function post(next){
+  return (await app.fetch(new Request('https://example.com/state',{method:'POST',headers:{'oai-authenticated-user-id':'test','content-type':'application/json'},body:JSON.stringify({rev:7,data:{targets:{},days:next}})}),env)).status
+ }
+ for(const i of [-1,1]){
+  const changed=structuredClone(days)
+  changed[date(i)].notes='edited'
+  assert.equal(await post(changed),423)
+  delete changed[date(i)]
+  assert.equal(await post(changed),423)
+  assert.equal(await post({...days,[date(i*2)]:{tasks:[]}}),423)
+ }
+ assert.equal(saves,0)
+ assert.equal(await post({...days,[date(0)]:{tasks:[],notes:'ok'}}),200)
+ assert.equal(saves,1)
+})
+test('Preview never creates a daily record or changes a saved stage',()=>{
+ const ctx={day:'2027-01-02',s:{days:{}},writable:()=>false,habits:[],completedStages:()=>3,coreFor:()=>[]}
+ runInNewContext(block('function getDay()', 'function score(k)'),ctx)
+ assert.equal(ctx.getDay().stage,3)
+ assert.deepEqual(ctx.s.days,{})
+ ctx.s.days[ctx.day]={stage:1,tasks:[]}
+ assert.equal(ctx.getDay().stage,1)
+})
+test('India date rolls over at 18:30 UTC',()=>{
+ let t=Date.parse('2027-01-01T18:29:59Z')
+ class Clock extends Date{static now(){return t}}
+ const ctx={Date:Clock}
+ runInNewContext(block('function todayIST()', 'let day=todayIST()'),ctx)
+ assert.equal(ctx.todayIST(),'2027-01-01')
+ t+=1000
+ assert.equal(ctx.todayIST(),'2027-01-02')
 })
