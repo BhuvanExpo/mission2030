@@ -32,7 +32,7 @@ test('Streaks respect core tasks, 80 percent, gaps, undo and future dates',()=>{
 test('Custom duration, pause, resume, expiry, mute and reset',()=>{
  let time=1000,tones=0,start,end
  const ramps=[]
- const nodes={},$=key=>nodes[key]??={style:{setProperty(){}},children:[]}
+ const nodes={},$=key=>nodes[key]??={dataset:{},style:{setProperty(){}},children:[]}
  $('length').value=12
  $('sound').checked=true
  const noop=()=>{}
@@ -47,10 +47,17 @@ test('Custom duration, pause, resume, expiry, mute and reset',()=>{
  const toggle=$('toggleClock').onclick
  ctx.resetFocus()
  assert.equal($('clockText').textContent,'12:00')
- toggle();time+=3000;toggle();time+=9000;toggle()
+ toggle()
+ assert.equal($('focusView').dataset.running,'true')
+ assert.equal($('toggleClock').textContent,'Stop')
+ time+=3000;toggle()
+ assert.equal($('focusView').dataset.running,'false')
+ assert.equal($('toggleClock').textContent,'Resume')
+ time+=9000;toggle()
  assert.equal($('clockText').textContent,'11:57')
  time+=717000;ctx.tickFocus();ctx.tickFocus()
  assert.equal(tones,1)
+ assert.equal($('focusView').dataset.running,'false')
  assert.equal(end-start,5)
  assert.equal(ramps.filter(([v])=>v===.55).length,10)
  assert.deepEqual(ramps.at(-1),[0,end])
