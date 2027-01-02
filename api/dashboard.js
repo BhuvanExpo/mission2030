@@ -1,3 +1,4 @@
+import {offlinePage,syncChecklist} from '../lib/offline.js'
 import {recordSleep} from '../lib/sleep.js'
 import {contributions} from "../lib/contributions.js"
 import {withGithub,githubPage} from "../lib/github.js"
@@ -21,6 +22,10 @@ export default async function handler(req,res){
  if(req.method==='POST'&&req.headers.origin&&req.headers.origin!==url.origin)return res.status(403).end()
  const [until,mac]=(req.cookies?.[cookie]||'').split('.')
  const valid=Number(until)>Date.now()&&mac===sign(key,'session:'+until)
+ if(path==='/offline'){
+ res.setHeader('Content-Type','text/html; charset=utf-8')
+ return res.end(offlinePage())
+ }
  if(path==='/webauthn.js'){res.setHeader('Content-Type','application/javascript');return res.end(readFileSync(process.cwd()+'/public/webauthn.js'))}
  const gateway=(data)=>fetch('https://vyseilvejapsqhslakmi.supabase.co/functions/v1/dashboard-gateway',{method:'POST',headers:{'content-type':'application/json','x-dashboard':sign(key,'storage')},body:JSON.stringify(data)})
  const query=async data=>{const r=await gateway(data);if(!r.ok)throw Error('Storage unavailable');return r.json()}
@@ -51,6 +56,22 @@ export default async function handler(req,res){
  if(path!=='/')return res.status(401).end()
  res.setHeader('Content-Type','text/html; charset=utf-8')
  return res.end(themed(access()))
+ }
+ if(path==='/checklist'){
+ if(!['GET','POST'].includes(req.method))return res.status(405).end()
+ if(req.method==='POST'&&(!req.body||!req.headers['content-type']?.startsWith('application/json')))return res.status(400).end()
+ const {status,result}=await syncChecklist(query,req.method==='POST'?req.body:null)
+ res.setHeader('Content-Type','application/json')
+ return res.status(status).end(JSON.stringify(result))
+ }
+ if(path==='/backups'){
+ const day=url.searchParams.get('day')
+ if(day&&!/^\d{4}-\d{2}-\d{2}$/.test(day))return res.status(400).end()
+ const data=await query(day?{op:'snapshot',body:{day}}:{op:'snapshots'})
+ if(!data)return res.status(404).end()
+ res.setHeader('Content-Type','application/json')
+ if(day)res.setHeader('Content-Disposition','attachment; filename="mission2030-'+day+'.json"')
+ return res.end(JSON.stringify(data))
  }
  if(path==="/github-calendar")return contributions(res)
  if(path==='/github'){

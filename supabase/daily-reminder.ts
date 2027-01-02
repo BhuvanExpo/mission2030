@@ -20,21 +20,22 @@ Deno.serve(async req=>{
  return r.status
  }
  if(action==='tick'){
- const {data:alerts}=await db.from('due_alerts').select('*').throwOnError()
+ const {data:alerts}=await db.from('mission_alerts').select('*').throwOnError()
  let count=0
  for(const a of alerts){
  const {kind,tag,progress:p,endpoint}=a
  const event=kind.startsWith('event:')
- const body=event?'Calendar event at '+kind.slice(-5)+' · starts in about 15 minutes.':
+ const body=a.planning?(kind==='evening'?'Evening review · ':'')+'Choose your three priorities for tomorrow.':event?'Calendar event at '+kind.slice(-5)+' · starts in about 15 minutes.':
  kind==='pending'?(p.left?p.left+' unfinished task'+(p.left===1?'':'s')+'. Pick one for the next 10 minutes.':'Open your daily mission and check what’s left.'):
  kind==='morning'?'Plan your day. Choose a time for your first task.'+(p.allDay?' You have an all-day event.':''):
  p.left===0?'All tasks done. Write one win and choose tomorrow’s priority.':'Evening review. Check unfinished tasks and write one thing you learned.'
  const {data:row}=await db.from('devices').select('delivered').eq('endpoint',endpoint).maybeSingle()
  if(!row||row.delivered[tag])continue
- const status=await send(a.sub,{body,tag,event,date:event?kind.slice(6,16):a.daykey,review:kind==='evening'}).catch(()=>503)
+ const status=await send(a.sub,{body,tag,event,date:event?kind.slice(6,16):a.daykey,planning:a.planning,review:kind==='evening'}).catch(()=>503)
  if([404,410].includes(status))await db.from('devices').delete().eq('endpoint',endpoint)
  else if(status>=200&&status<300){
  const recent=Object.fromEntries(Object.entries(row.delivered).filter(([k])=>k.slice(0,10)>=new Date(Date.now()-172800000).toISOString().slice(0,10)))
+ if(a.planning)recent[a.daykey+':planning']=true
  await db.from('devices').update({delivered:{...recent,[tag]:true}}).eq('endpoint',endpoint).throwOnError();count++
  }
  }

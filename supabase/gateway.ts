@@ -9,6 +9,14 @@ Deno.serve(async req=>{
  const {data:valid}=await db.from('vercel_dashboard').select('id').eq('id',1).eq('auth_digest',hash).maybeSingle()
  if(!valid)return new Response(null,{status:403})
  const {op,state,body}=await req.json()
+ if(op==='snapshots'){
+ const {data}=await db.from('mission_snapshots').select('day,saved_at,revision').order('day',{ascending:false}).throwOnError()
+ return Response.json(data)
+ }
+ if(op==='snapshot'&&/^\d{4}-\d{2}-\d{2}$/.test(body?.day)){
+ const {data}=await db.from('mission_snapshots').select('payload').eq('day',body.day).maybeSingle().throwOnError()
+ return Response.json(data?.payload??null)
+ }
  if(op==='pass-list'){
  const {data}=await db.from('owner_passkeys').select('*').order('created').throwOnError()
  return Response.json(data)

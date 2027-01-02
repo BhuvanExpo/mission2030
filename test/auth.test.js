@@ -63,3 +63,7 @@ test('Only authenticated sign out starts sleep and only successful login stops i
  assert.equal(state.data.sleepLog.sessions.length,1)
  assert.equal(state.data.sleepLog.start,undefined)
 })
+test('Only the offline shell is public, data and snapshots need a session',async()=>{
+ for(const path of ['/backups','/backups?day=2027-01-01','/checklist'])assert.equal((await check(path)).statusCode,401)
+ assert.match((await check('/offline')).data,/Unlock/)
+})
