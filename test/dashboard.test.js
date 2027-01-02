@@ -30,15 +30,17 @@ test('Streaks respect core tasks, 80 percent, gaps, undo and future dates',()=>{
  assert.equal(ctx.streaks().current,0)
 })
 test('Custom duration, pause, resume, expiry, mute and reset',()=>{
- let time=1000,tones=0
+ let time=1000,tones=0,start,end
+ const ramps=[]
  const nodes={},$=key=>nodes[key]??={style:{setProperty(){}},children:[]}
  $('length').value=12
  $('sound').checked=true
  const noop=()=>{}
  class Sound{
+  currentTime=12
   resume(){return Promise.resolve()}
-  createOscillator(){return {frequency:{},connect:noop,start(){tones++},stop:noop}}
-  createGain(){return {gain:{setValueAtTime:noop,linearRampToValueAtTime:noop,exponentialRampToValueAtTime:noop},connect:noop}}
+  createOscillator(){return {frequency:{},connect:noop,start(t){tones++;start=t},stop(t){end=t}}}
+  createGain(){return {gain:{setValueAtTime:noop,linearRampToValueAtTime:(v,t)=>ramps.push([v,t]),exponentialRampToValueAtTime:noop},connect:noop}}
  }
  const ctx={$,window:{AudioContext:Sound},Date:{now:()=>time},document:{addEventListener:noop},pickFocus:noop}
  runInNewContext(block('let deadline=','function pickFocus'),ctx)
@@ -48,15 +50,18 @@ test('Custom duration, pause, resume, expiry, mute and reset',()=>{
  toggle();time+=3000;toggle();time+=9000;toggle()
  assert.equal($('clockText').textContent,'11:57')
  time+=717000;ctx.tickFocus();ctx.tickFocus()
- assert.equal(tones,2)
+ assert.equal(tones,1)
+ assert.equal(end-start,5)
+ assert.equal(ramps.filter(([v])=>v===.55).length,10)
+ assert.deepEqual(ramps.at(-1),[0,end])
  assert.equal($('clockText').textContent,'00:00')
  $('sound').checked=false
  toggle();time+=720000;ctx.tickFocus()
- assert.equal(tones,2)
+ assert.equal(tones,1)
  $('length').value=500;ctx.resetFocus()
  assert.equal($('clockText').textContent,'180:00')
  toggle();ctx.resetFocus();time+=11000000;ctx.tickFocus()
- assert.equal(tones,2)
+ assert.equal(tones,1)
 })
 test('Home consistency preview works on pointer and keyboard and stays in view',()=>{
  const handlers={},tip={style:{},offsetWidth:210,offsetHeight:40},cell={getAttribute:()=> '2027-01-01 · 2/6 tasks · 33% · Streak earned',getBoundingClientRect:()=>({left:305,width:12,top:30,bottom:42})}
