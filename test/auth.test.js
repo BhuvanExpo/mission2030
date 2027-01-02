@@ -8,7 +8,8 @@ async function check(url,body,cookies){
  await run({url,method:body?'POST':'GET',headers:{host:'example.com','oai-authenticated-user-id':'fake'},body,cookies},res)
  return res
 }
-test('Access boundary and PWA',async()=>{
+test('Access boundary and PWA',async t=>{
+ t.mock.method(globalThis,'fetch',async()=>Response.json({rev:0,data:null}))
  assert.equal((await check('/state')).statusCode,401)
  assert.equal((await check('/delivery',{})).statusCode,401)
  assert.equal((await check('/login',{password:'wrong'})).statusCode,401)
@@ -40,4 +41,25 @@ test('Passkey access control and challenge',async()=>{
  req.body={action:'start'};ctx.valid=false;await passkey(req,res,ctx)
  assert.equal(JSON.parse(res.text).rpId,'mission2030.vercel.app')
  req.body={action:'verify'};res.code=0;await passkey(req,res,ctx);assert.equal(res.code,403)
+})
+test('Only authenticated sign out starts sleep and only successful login stops it',async t=>{
+ let state={rev:1,data:{days:{}}}
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  const command=JSON.parse(options.body)
+  if(command.op==='get')return Response.json(state)
+  state=command.state
+  return Response.json({saved:true})
+ })
+ const password=createHmac('sha256',process.env.MISSION_SECRET).update('login').digest('base64url').slice(0,24)
+ await check('/logout',{})
+ assert.equal(state.rev,1)
+ const login=await check('/login',{password})
+ const session=login.headers['Set-Cookie'].split(';')[0].split('=')[1]
+ assert.equal((await check('/logout',{}, {'__Host-mission':session})).statusCode,204)
+ assert.ok(state.data.sleepLog.start)
+ await check('/login',{password:'bad'})
+ assert.equal(state.rev,2)
+ await check('/login',{password})
+ assert.equal(state.data.sleepLog.sessions.length,1)
+ assert.equal(state.data.sleepLog.start,undefined)
 })

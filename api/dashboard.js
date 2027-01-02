@@ -1,3 +1,4 @@
+import {recordSleep} from '../lib/sleep.js'
 import {contributions} from "../lib/contributions.js"
 import {withGithub,githubPage} from "../lib/github.js"
 import {themed} from '../lib/theme.js'
@@ -18,26 +19,29 @@ export default async function handler(req,res){
  const path=url.pathname
  const cookie='__Host-mission'
  if(req.method==='POST'&&req.headers.origin&&req.headers.origin!==url.origin)return res.status(403).end()
+ const [until,mac]=(req.cookies?.[cookie]||'').split('.')
+ const valid=Number(until)>Date.now()&&mac===sign(key,'session:'+until)
+ if(path==='/webauthn.js'){res.setHeader('Content-Type','application/javascript');return res.end(readFileSync(process.cwd()+'/public/webauthn.js'))}
+ const gateway=(data)=>fetch('https://vyseilvejapsqhslakmi.supabase.co/functions/v1/dashboard-gateway',{method:'POST',headers:{'content-type':'application/json','x-dashboard':sign(key,'storage')},body:JSON.stringify(data)})
+ const query=async data=>{const r=await gateway(data);if(!r.ok)throw Error('Storage unavailable');return r.json()}
  if(path==='/logout'&&req.method==='POST'){
  res.setHeader('Set-Cookie',cookie+'=; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=0')
- return res.status(204).end()
+ const recorded=valid&&await recordSleep(query,'start').catch(()=>false)
+ return res.status(recorded?204:202).end()
  }
- const issue=()=>{
+ const issue=async()=>{
+ const recorded=await recordSleep(query,'stop').catch(()=>false)
+ if(!recorded)res.setHeader('X-Sleep-Status','unavailable')
  const expires=Date.now()+30*86400000
  res.setHeader('Set-Cookie',cookie+'='+expires+'.'+sign(key,'session:'+expires)+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000')
  }
  if(path==='/login'&&req.method==='POST'){
  const password=typeof req.body==='string'?new URLSearchParams(req.body).get('password'):req.body?.password
  if(!passwordOK(key,password)){res.statusCode=401;res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(themed(access(false,true)))}
- issue()
+ await issue()
  res.setHeader('Location','/')
  return res.status(303).end()
  }
- const [until,mac]=(req.cookies?.[cookie]||'').split('.')
- const valid=Number(until)>Date.now()&&mac===sign(key,'session:'+until)
- if(path==='/webauthn.js'){res.setHeader('Content-Type','application/javascript');return res.end(readFileSync(process.cwd()+'/public/webauthn.js'))}
- const gateway=(data)=>fetch('https://vyseilvejapsqhslakmi.supabase.co/functions/v1/dashboard-gateway',{method:'POST',headers:{'content-type':'application/json','x-dashboard':sign(key,'storage')},body:JSON.stringify(data)})
- const query=async data=>{const r=await gateway(data);if(!r.ok)throw Error('Storage unavailable');return r.json()}
  if(path==='/passkey')return passkey(req,res,{valid,key,query,issue})
  if(path==='/passkeys'){
  if(!valid){res.statusCode=303;res.setHeader('Location','/');return res.end()}
