@@ -9,3 +9,8 @@ test('GitHub days match by id, sort across year boundaries and reset streaks',()
  assert.throws(()=>calendar(rows.slice(1).join('')))
  for(const [,code] of githubPage().matchAll(/<script>(.*?)<\/script>/gs))new Function(code)
 })
+test('An empty final GitHub day preserves yesterday, but a missed day breaks the streak',()=>{
+ const days=[2,1,0,0].map((n,i)=>`<td data-date="2027-01-0${i+1}" id="contribution-day-component-${i}" data-level="${n}"><tool-tip for="contribution-day-component-${i}">${n||'No'} contributions on date</tool-tip>`)
+ assert.equal(calendar(days.slice(0,3).join('')).current,2)
+ assert.equal(calendar(days.join('')).current,0)
+})
